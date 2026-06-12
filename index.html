@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据血缘关系</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+
+<!-- 顶部栏 -->
+<div class="top-bar">
+  <div class="logo">数据血缘<span>Data Lineage</span></div>
+  <div class="stats" id="stats"></div>
+</div>
+
+<!-- 主布局 -->
+<div class="main-layout">
+  <!-- 左侧树面板 -->
+  <div class="tree-panel">
+    <div class="search">
+      <div class="search-wrap">
+        <span class="icon">🔍</span>
+        <input type="text" id="si" placeholder="搜索表名 / 字段 / 注释 / 公式..." autocomplete="off">
+        <div class="search-drop" id="searchDrop"></div>
+      </div>
+      <div class="search-filters" id="searchFilters">
+        <button class="sf-btn active" data-filter="all">全部</button>
+        <button class="sf-btn" data-filter="table">表名</button>
+        <button class="sf-btn" data-filter="field">字段</button>
+        <button class="sf-btn" data-filter="comment">注释</button>
+      </div>
+    </div>
+    <div class="tree-body" id="treeBody"></div>
+  </div>
+
+  <!-- 右侧详情面板 -->
+  <div class="detail-panel" id="detailPanel">
+    <div class="empty-state" id="emptyView">
+      <div class="big">🗂</div>
+      <p>选择左侧表名查看血缘关系</p>
+      <p class="hint">或使用搜索框快速定位</p>
+    </div>
+  </div>
+
+  <!-- 同名字段对比抽屉 -->
+  <div class="drawer-panel" id="drawerPanel">
+    <div class="drawer-head">
+      <div class="drawer-title" id="drawerTitle">同名字段对比</div>
+      <button class="drawer-close" id="drawerClose">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+</div>
+
+
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/features.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/lineage.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
