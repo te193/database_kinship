@@ -123,9 +123,45 @@ function formatSqlIdentifierPart(value,forceQuote=false){
   return text;
 }
 
-function formatSqlTableName(tblName){
-  const quoteBoth=needsSqlQuote(QUERY_DB_NAME)||needsSqlQuote(tblName);
-  return`${formatSqlIdentifierPart(QUERY_DB_NAME,quoteBoth)}.${formatSqlIdentifierPart(tblName,quoteBoth)}`;
+function getQueryDbName(tblName,nodeOrDb){
+  if(typeof nodeOrDb==='string'&&nodeOrDb.trim())return nodeOrDb.trim();
+  const node=nodeOrDb&&typeof nodeOrDb==='object'?nodeOrDb:null;
+  const nodeDb=node&&(node.database||node.db||node.schema);
+  if(nodeDb)return String(nodeDb).trim();
+  const name=tblName||getTableName(node);
+  const raw=RCM[name]||'';
+  const rawDb=extractDbNameFromRawSql(raw,name);
+  if(rawDb)return rawDb;
+  const layerDb=inferDbNameByLayer(node&&node.layer);
+  return layerDb||QUERY_DB_NAME;
+}
+
+function inferDbNameByLayer(layer){
+  const key=String(layer||'').toUpperCase();
+  if(key==='ODS')return'ods_datasync';
+  if(key==='DWD')return'dwd_datasync';
+  if(key==='DWS')return'dws_datasync';
+  if(key==='ETL')return'etl_datasync';
+  return'';
+}
+
+function extractDbNameFromRawSql(rawSql,tblName){
+  if(!rawSql||!tblName)return'';
+  const dbs=(typeof QUERY_DB_NAMES!=='undefined'?QUERY_DB_NAMES:[]).map(escapeRegExp).join('|');
+  if(!dbs)return'';
+  const table=escapeRegExp(tblName);
+  const targetRe=new RegExp('(?:create\\s+(?:temporary\\s+)?table(?:\\s+if\\s+not\\s+exists)?|insert\\s+into|replace\\s+into|delete\\s+from|update|drop\\s+table(?:\\s+if\\s+exists)?)\\s+`?('+dbs+')`?\\s*\\.\\s*`?'+table+'`?','i');
+  const target=targetRe.exec(rawSql);
+  if(target)return target[1];
+  const anyRe=new RegExp('`?('+dbs+')`?\\s*\\.\\s*`?'+table+'`?','i');
+  const any=anyRe.exec(rawSql);
+  return any?any[1]:'';
+}
+
+function formatSqlTableName(tblName,nodeOrDb){
+  const dbName=getQueryDbName(tblName,nodeOrDb);
+  const quoteBoth=needsSqlQuote(dbName)||needsSqlQuote(tblName);
+  return`${formatSqlIdentifierPart(dbName,quoteBoth)}.${formatSqlIdentifierPart(tblName,quoteBoth)}`;
 }
 
 function copyTextToClipboard(text){

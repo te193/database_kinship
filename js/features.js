@@ -33,9 +33,9 @@ function getTableSelection(nodeId){
   return SQL_SELECTIONS[nodeId];
 }
 
-function generateSelectSql(tblName,fields){
+function generateSelectSql(tblName,fields,nodeOrDb){
   if(!fields||!fields.length)return'';
-  const tableName=formatSqlTableName(tblName);
+  const tableName=formatSqlTableName(tblName,nodeOrDb);
   const fieldLines=fields.map((f,i)=>`  ${formatSqlIdentifierPart(f)}${i<fields.length-1?',':''}`).join('\n');
   return`SELECT\n${fieldLines}\nFROM ${tableName}\nLIMIT 100;`;
 }
@@ -128,4 +128,3 @@ function addRecentTable(nodeId){
   const recent=[nodeId,...loadJsonStore(LS_RECENTS,[]).filter(id=>id!==nodeId&&NM[id])].slice(0,10);
   saveJsonStore(LS_RECENTS,recent);
 }
-

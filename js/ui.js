@@ -32,10 +32,95 @@ function selectTreeItem(el,nodeId){
   showTable(nodeId);
 }
 
-function showTable(nodeId,focusField=''){
-  currentTableId=nodeId;
+function createNavigationHistory(limit=80){
+  const backStack=[];
+  const forwardStack=[];
+  const normalize=state=>({
+    nodeId:String((state&&state.nodeId)||''),
+    focusField:String((state&&state.focusField)||''),
+    scrollTop:Math.max(0,Number((state&&state.scrollTop)||0))
+  });
+  const samePlace=(a,b)=>a&&b&&a.nodeId===b.nodeId&&a.focusField===b.focusField;
+  return{
+    visit(state){
+      const item=normalize(state);
+      if(!item.nodeId)return;
+      if(samePlace(backStack[backStack.length-1],item))backStack[backStack.length-1]=item;
+      else backStack.push(item);
+      if(backStack.length>limit)backStack.shift();
+      forwardStack.length=0;
+    },
+    back(currentState){
+      if(!backStack.length)return null;
+      const current=normalize(currentState);
+      if(current.nodeId)forwardStack.push(current);
+      return backStack.pop();
+    },
+    forward(currentState){
+      if(!forwardStack.length)return null;
+      const current=normalize(currentState);
+      if(current.nodeId)backStack.push(current);
+      return forwardStack.pop();
+    },
+    canBack(){return backStack.length>0},
+    canForward(){return forwardStack.length>0},
+    counts(){return{back:backStack.length,forward:forwardStack.length}}
+  };
+}
+
+const NAV_HISTORY=createNavigationHistory();
+
+function getCurrentFocusField(){
+  const active=document.querySelector('.field-row.lineage-active,.field-row.focused');
+  return active?active.dataset.field||'':'';
+}
+
+function captureNavigationState(){
+  const panel=document.getElementById('detailPanel');
+  return{nodeId:currentTableId||'',focusField:getCurrentFocusField(),scrollTop:panel?panel.scrollTop:0};
+}
+
+function renderNavigationBar(){
+  const counts=NAV_HISTORY.counts();
+  return`<div class="nav-history">
+    <button type="button" class="nav-history-btn" data-nav-action="back" ${NAV_HISTORY.canBack()?'':'disabled'} title="返回上一个位置 (Alt+←)">← 返回</button>
+    <button type="button" class="nav-history-btn" data-nav-action="forward" ${NAV_HISTORY.canForward()?'':'disabled'} title="前进到下一个位置 (Alt+→)">前进 →</button>
+    <span class="nav-history-count">已记录 ${counts.back} 个位置</span>
+  </div>`;
+}
+
+function setupNavigationTools(panel){
+  panel.querySelectorAll('[data-nav-action]').forEach(btn=>{
+    btn.onclick=()=>{
+      navigateHistory(btn.dataset.navAction);
+    };
+  });
+}
+
+function navigateHistory(action){
+  const current=captureNavigationState();
+  const target=action==='back'?NAV_HISTORY.back(current):NAV_HISTORY.forward(current);
+  if(target)showTable(target.nodeId,target.focusField,{record:false,restoreScroll:target.scrollTop});
+}
+
+document.addEventListener('keydown',e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(e.key==='ArrowLeft'){
+    e.preventDefault();
+    navigateHistory('back');
+  }else if(e.key==='ArrowRight'){
+    e.preventDefault();
+    navigateHistory('forward');
+  }
+});
+
+function showTable(nodeId,focusField='',opts={}){
   const node=NM[nodeId];if(!node)return;
   const panel=document.getElementById('detailPanel');
+  if(opts.record!==false&&currentTableId&&currentTableId!==nodeId){
+    NAV_HISTORY.visit(captureNavigationState());
+  }
+  currentTableId=nodeId;
 
   // 切换表时关闭同名字段对比抽屉
   const drawerPanel=document.getElementById('drawerPanel');
@@ -57,7 +142,7 @@ function showTable(nodeId,focusField=''){
   addRecentTable(nodeId);
 
   const tableComment=getTableComment(node);
-  let html=`<div class="detail-content">`;
+  let html=`<div class="detail-content">${renderNavigationBar()}`;
   html+=`<div class="breadcrumb"><span class="bc-link" onclick="showLayerView('${node.layer}')">${node.layer}\u5c42</span> / <span>${escapeHtml(tblName)}</span></div>`;
   html+=`<div class="detail-title" style="color:${c}">${escapeHtml(tblName)}</div>`;
   if(tableComment)html+=`<div class="detail-comment">${escapeHtml(tableComment)}</div>`;
@@ -107,7 +192,7 @@ function showTable(nodeId,focusField=''){
         <thead><tr><th style="width:34px"></th><th style="width:170px">\u5b57\u6bb5\u540d</th><th style="width:90px">\u7c7b\u578b</th><th style="width:76px">\u6620\u5c04\u65b9\u5f0f</th><th>\u6765\u6e90 / \u6ce8\u91ca / \u8868\u8fbe\u5f0f</th></tr></thead>
         <tbody>`;
     fieldsWithMapping.forEach(f=>{html+=renderFieldRow(f,tblName)});
-    html+=`</tbody></table>${renderFieldLineageShell()}</div>`;
+    html+=`</tbody></table></div>`;
   }
 
   if(tblRawCode&&tblRawCode.length>50){
@@ -151,6 +236,10 @@ function showTable(nodeId,focusField=''){
   setupFieldTools(panel,focusField,nodeId,tblName);
   setupLineagePathTools(panel,nodeId);
   setupTableProfileTools(panel,nodeId);
+  setupNavigationTools(panel);
+  if(typeof opts.restoreScroll==='number'){
+    requestAnimationFrame(()=>{panel.scrollTop=opts.restoreScroll});
+  }
 }
 
 function showLayerView(layer){
@@ -229,17 +318,6 @@ function setupSidebarUtilityEvents(){
 
 function edgeTypeLabel(type){
   return type==='main'?'主源':type==='join'?'关联':'SQL加工';
-}
-
-function renderFieldLineageShell(){
-  return`<div class="field-lineage-panel" id="fieldLineagePanel">
-    <div class="field-lineage-head"><div class="field-lineage-title">字段血缘追踪</div></div>
-    <div class="lineage-grid"><div class="lineage-empty">点击字段查看血缘</div><div class="lineage-empty">点击字段查看下游影响</div></div>
-  </div>
-  <div class="same-field-panel" id="sameFieldPanel">
-    <div class="same-field-head"><div class="same-field-title">同名字段对比</div></div>
-    <div class="same-field-body"><div class="lineage-empty">点击字段名旁的“同名 N”查看对比</div></div>
-  </div>`;
 }
 
 function renderSameFieldBadge(fieldName){
@@ -418,7 +496,7 @@ function setupFieldTools(panel,focusField,nodeId=currentTableId,tblName=''){
   const selectedFields=()=>rows.filter(row=>selection.has(row.dataset.field)).map(row=>row.dataset.field);
   const updateSqlPanel=()=>{
     const fields=selectedFields();
-    const sql=generateSelectSql(tblName,fields);
+    const sql=generateSelectSql(tblName,fields,NM[nodeId]);
     if(countEl)countEl.textContent=`\u5df2\u9009 ${fields.length} \u4e2a\u5b57\u6bb5`;
     if(preview){
       preview.textContent=sql||'\u52fe\u9009\u5b57\u6bb5\u540e\u751f\u6210 SELECT \u67e5\u8be2 SQL';
@@ -482,7 +560,7 @@ function setupFieldTools(panel,focusField,nodeId=currentTableId,tblName=''){
         showSqlStatus('\u5df2\u6e05\u7a7a\u5b57\u6bb5\u9009\u62e9');
       }else if(action==='copy-table'){
         try{
-          await copyTextToClipboard(formatSqlTableName(tblName));
+          await copyTextToClipboard(formatSqlTableName(tblName,NM[nodeId]));
           showSqlStatus('\u8868\u540d\u5df2\u590d\u5236');
         }catch(err){
           showSqlStatus('\u590d\u5236\u5931\u8d25\uff0c\u8bf7\u624b\u52a8\u590d\u5236',true);

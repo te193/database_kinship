@@ -7,6 +7,7 @@ const LINGXING_API_FIELD_DOCS={"msg":[{"desc":"消息提示","sources":[{"title"
 let DATA=null,NM={},EM_UP={},EM_DN={},FM={},EFM={},RCM={},SEARCH_INDEX=[];
 let currentTableId=null;
 const QUERY_DB_NAME='opt_lyt';
+const QUERY_DB_NAMES=['app_datasync','back_up_ods','dwd_datasync','dws_datasync','etl_datasync','ods_datasync','opt_db','temporary_APP','temporary_dwd','temporary_dws','temporary_etl'];
 const SQL_SELECTIONS={};
 const MYSQL_RESERVED_WORDS=new Set(['select','from','where','join','left','right','inner','outer','on','and','or','group','order','by','limit','as','case','when','then','else','end','insert','update','delete','create','drop','table','index','view','database','schema','user','key','primary','foreign','default','null','not','in','is','like','between','union','distinct','having','desc','asc','year','month','date','time','status','type']);
 const TABLE_COMMENT_MAP={};
